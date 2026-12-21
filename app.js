@@ -1,8 +1,15 @@
 (() => {
-const { initialData } = window.StudyMateData;
 const { button, emptyState, escapeHTML, icon, progressBar } = window.StudyMateComponents;
+const initialData = {
+  user: { name: "Student", initials: "S", program: "", email: "" },
+  tasks: [], sessions: [], notes: [], goals: [], notifications: [], subjects: [], chatSessions: [],
+  weeklyHours: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => ({ day, hours: 0 })),
+  preferences: { studyReminders: true, deadlineAlerts: true, weeklySummary: false },
+};
 
 const app = document.querySelector("#app");
+const auth = window.StudyMateSupabase.auth;
+const database = window.StudyMateDataService;
 function initialTheme() {
   try {
     const saved = window.localStorage.getItem("studymate-theme");
@@ -14,6 +21,14 @@ function initialTheme() {
 }
 
 const state = {
+  authReady: false,
+  authMode: "signin",
+  authMessage: "",
+  authError: "",
+  authBusy: false,
+  authUser: null,
+  dataLoading: false,
+  dataError: "",
   theme: initialTheme(),
   data: structuredClone(initialData),
   chatStore: window.StudyMateChatState.create(initialData.chatSessions),
@@ -37,7 +52,7 @@ const state = {
   notificationsOpen: false,
   mobileNavOpen: false,
   toast: "",
-  timer: { mode: "Focus", durations: { focus: 25, shortBreak: 5, longBreak: 15 }, duration: 25 * 60, remaining: 25 * 60, endsAt: null, paused: false, completed: 0 },
+  timer: { mode: "Focus", durations: { focus: 25, shortBreak: 5, longBreak: 15 }, duration: 25 * 60, remaining: 25 * 60, endsAt: null, paused: false, completed: 0, startedAt: null },
 };
 
 function routeFromHash() {
@@ -658,18 +673,21 @@ function renderSettings() {
       <div class="setting-row"><div><div class="setting-label">Focus session</div><div class="setting-desc">Length of each Pomodoro focus block.</div></div><span class="data-row-detail">${state.timer.durations.focus} minutes · <a class="help-link" href="#pomodoro">Change on Pomodoro</a></span></div>
       <div class="setting-row"><div><div class="setting-label">Time zone</div><div class="setting-desc">Dates and times use your device settings.</div></div><span class="data-row-detail">${html(Intl.DateTimeFormat().resolvedOptions().timeZone)}</span></div>
     </section>
+    <section class="panel settings-grid"><div class="panel-header"><div><h2 class="panel-title">Subjects</h2><p class="panel-subtitle">Subjects are available in your tasks, notes, and study planner.</p></div></div>
+      <form class="subject-create" data-form="subject"><input class="field-control" name="name" maxlength="120" required placeholder="Add a subject" aria-label="Subject name" /><button class="button button-primary button-small" type="submit">Add subject</button></form>
+      <div class="subject-settings-list">${state.data.subjects.length ? state.data.subjects.map((subject) => `<div class="setting-row"><span class="setting-label">${html(subject)}</span><button class="round-icon" data-action="delete-subject" data-subject="${html(subject)}" aria-label="Delete ${html(subject)}">${icon("trash", 13)}</button></div>`).join("") : `<p class="panel-subtitle">No subjects yet. Add one to use it in a task, note, or study session.</p>`}</div>
+    </section>
   </main>`;
 }
 
 function renderProfile() {
   return `<main class="content page-stack">
-    ${pageHeading("User Profile", "Your local student workspace profile.", button("Edit preferences", { action: "navigate-settings", variant: "secondary", iconName: "settings" }))}
+    ${pageHeading("User Profile", "Your student workspace profile.", button("Sign out", { action: "sign-out", variant: "secondary", iconName: "logout" }))}
     <section class="panel profile-panel"><div class="profile-identity"><span class="avatar profile-avatar">${html(state.data.user.initials)}</span><div><h2>${html(state.data.user.name)}</h2><p>${html(state.data.user.program)}</p></div></div>
       <div class="profile-details"><div class="setting-row"><div><div class="setting-label">Display name</div><div class="setting-desc">Shown in your workspace greeting.</div></div><span>${html(state.data.user.name)}</span></div>
       <div class="setting-row"><div><div class="setting-label">Program</div><div class="setting-desc">Your current course of study.</div></div><span>${html(state.data.user.program)}</span></div>
-      <div class="setting-row"><div><div class="setting-label">Email</div><div class="setting-desc">Account email will appear after authentication is connected.</div></div><span>Not available in preview</span></div>
+      <div class="setting-row"><div><div class="setting-label">Email</div><div class="setting-desc">Signed-in account</div></div><span>${html(state.data.user.email || "")}</span></div>
       <div class="setting-row"><div><div class="setting-label">Time zone</div><div class="setting-desc">Used for local dates and study sessions.</div></div><span>${html(Intl.DateTimeFormat().resolvedOptions().timeZone)}</span></div></div>
-      <p class="panel-subtitle profile-note">Profile data is sample data held in local app state. Account and authentication settings will require the future backend.</p>
     </section>
   </main>`;
 }
@@ -682,7 +700,7 @@ function renderHelp() {
       <div class="setting-row"><div><div class="setting-label">Create a task</div><div class="setting-desc">Choose Add Task, set a deadline and priority, and optionally assign a subject.</div></div>${icon("chevron", 15)}</div>
       <div class="setting-row"><div><div class="setting-label">Plan study time</div><div class="setting-desc">Add a study block from the dashboard or Study Planner.</div></div>${icon("chevron", 15)}</div>
       <div class="setting-row"><div><div class="setting-label">Use the Pomodoro timer</div><div class="setting-desc">Start a focus block, pause when needed, and reset to begin again.</div></div>${icon("chevron", 15)}</div>
-      <p class="panel-subtitle">The assistant currently uses local mock data. It does not connect to an AI service or send browser notifications.</p>
+      <p class="panel-subtitle">Assistant replies are local guidance based on your signed-in workspace data. AI replies and browser push notifications are not enabled in this phase.</p>
     </section>
   </main>`;
 }
@@ -765,10 +783,88 @@ function renderRoute() {
 }
 
 function render() {
+  if (!state.authReady) {
+    app.innerHTML = `<main class="auth-screen"><section class="auth-card"><div class="brand-mark auth-mark">${icon("spark", 17)}</div><h1>StudyMate AI</h1><p>Loading your secure study workspace…</p></section></main>`;
+    return;
+  }
+  if (!state.authUser) {
+    const creating = state.authMode === "signup";
+    app.innerHTML = `<main class="auth-screen"><section class="auth-card" aria-labelledby="auth-title"><div class="brand-mark auth-mark">${icon("spark", 17)}</div><p class="auth-eyebrow">STUDYMATE AI</p><h1 id="auth-title">${creating ? "Create your account" : "Welcome back"}</h1><p class="auth-copy">${creating ? "Set up your private study workspace." : "Sign in to continue to your study workspace."}</p>
+      ${state.authError ? `<div class="auth-message auth-error" role="alert">${html(state.authError)}</div>` : ""}${state.authMessage ? `<div class="auth-message" role="status">${html(state.authMessage)}</div>` : ""}
+      <form class="auth-form" data-form="auth"><input type="hidden" name="mode" value="${creating ? "signup" : "signin"}" />
+        ${creating ? `<label class="form-field"><span>Full name</span><input class="field-control" name="fullName" autocomplete="name" maxlength="100" required /></label>` : ""}
+        <label class="form-field"><span>Email</span><input class="field-control" type="email" name="email" autocomplete="email" required /></label>
+        <label class="form-field"><span>Password</span><input class="field-control" type="password" name="password" autocomplete="${creating ? "new-password" : "current-password"}" minlength="8" required /></label>
+        <button class="button button-primary auth-submit" type="submit" ${state.authBusy ? "disabled" : ""}>${state.authBusy ? "Please wait…" : creating ? "Create account" : "Sign in"}</button>
+      </form>
+      ${!creating ? `<button class="text-link auth-reset" data-action="reset-password" ${state.authBusy ? "disabled" : ""}>Forgot password?</button>` : ""}
+      <p class="auth-switch">${creating ? "Already have an account?" : "New to StudyMate?"} <button class="text-link" data-action="auth-switch">${creating ? "Sign in" : "Create account"}</button></p>
+    </section></main>`;
+    return;
+  }
+  if (state.dataLoading) {
+    app.innerHTML = `<main class="auth-screen"><section class="auth-card"><div class="brand-mark auth-mark">${icon("spark", 17)}</div><h1>Loading your workspace</h1><p>Fetching your private study data…</p></section></main>`;
+    return;
+  }
+  if (state.dataError) {
+    app.innerHTML = `<main class="auth-screen"><section class="auth-card"><div class="brand-mark auth-mark">${icon("spark", 17)}</div><h1>Workspace unavailable</h1><p>${html(state.dataError)}</p><button class="button button-primary auth-submit" data-action="reload-account">Try again</button></section></main>`;
+    return;
+  }
   app.innerHTML = `${renderSidebar()}<div class="main-shell">${renderHeader()}${renderRoute()}</div>${renderModal()}${renderNotifications()}${state.toast ? `<div class="toast" role="status">${icon("checkCircle", 15)}${html(state.toast)}</div>` : ""}`;
   const chatMessages = state.route === "ai-assistant" ? document.querySelector("[data-chat-scroll]") : null;
   if (chatMessages) chatMessages.scrollTop = chatMessages.scrollHeight;
 }
+
+let authLoadSequence = 0;
+async function loadAccount(user) {
+  const sequence = ++authLoadSequence;
+  state.authReady = true;
+  state.authUser = user;
+  state.authError = "";
+  state.authMessage = "";
+  state.dataError = "";
+  if (!user) {
+    state.dataLoading = false;
+    state.chatStore = window.StudyMateChatState.create([]);
+    render();
+    return;
+  }
+  state.dataLoading = true;
+  render();
+  try {
+    const data = await database.load(user);
+    if (sequence !== authLoadSequence) return;
+    state.data = { ...state.data, ...data };
+    state.chatStore = window.StudyMateChatState.create(data.chats);
+    state.timer.durations = { focus: data.timer.focus, shortBreak: data.timer.shortBreak, longBreak: data.timer.longBreak };
+    state.timer.duration = timerDurationForMode();
+    state.timer.remaining = state.timer.duration;
+    state.timer.completed = data.timer.completed;
+    state.dataLoading = false;
+    render();
+  } catch (error) {
+    if (sequence !== authLoadSequence) return;
+    state.dataLoading = false;
+    state.dataError = "We couldn’t load your account data. Check your connection and try again.";
+    console.error("StudyMate data load failed", error);
+    render();
+  }
+}
+
+auth.getSession().then(({ data, error }) => {
+  if (error) throw error;
+  return loadAccount(data.session?.user || null);
+}).catch((error) => {
+  state.authReady = true;
+  state.authError = "We couldn’t check your sign-in. Please try again.";
+  console.error("StudyMate session check failed", error);
+  render();
+});
+auth.onAuthStateChange((event, session) => {
+  if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") return;
+  if (event === "SIGNED_OUT") { void loadAccount(null); return; }
+  if ((event === "SIGNED_IN" || event === "USER_UPDATED") && session?.user?.id !== state.authUser?.id) void loadAccount(session?.user || null);
+});
 
 let toastTimeout;
 function showToast(message) {
@@ -806,18 +902,44 @@ function openModal(type, task = null) {
 function finishTask(id) {
   const task = state.data.tasks.find((item) => item.id === id);
   if (!task) return;
-  task.status = task.status === "completed" ? "pending" : "completed";
-  render();
-  showToast(task.status === "completed" ? "Task marked as complete." : "Task moved back to pending.");
+  void database.setTaskStatus(task).then((saved) => {
+    Object.assign(task, saved);
+    render();
+    showToast(task.status === "completed" ? "Task marked as complete." : "Task moved back to pending.");
+  }).catch((error) => reportBackendError("task update", error));
+}
+
+function reportBackendError(operation, error) {
+  console.error(`StudyMate ${operation} failed`, error);
+  showToast("That change could not be saved. Check your connection and try again.");
 }
 
 async function sendChatMessage(text, { appendUser = true } = {}) {
   const message = String(text || "").trim();
   if (!message) return;
-  if (!state.chatStore.getActive()) state.chatStore.create();
+  if (!state.chatStore.getActive()) {
+    try {
+      const session = await database.createChat();
+      state.chatStore.sessions.unshift(session);
+      state.chatStore.select(session.id);
+    } catch (error) {
+      reportBackendError("conversation creation", error);
+      return;
+    }
+  }
   const sessionId = state.chatStore.activeId;
   if (state.chatLoadingId === sessionId) return;
-  if (appendUser) state.chatStore.append("user", message, sessionId);
+  if (appendUser) {
+    state.chatStore.append("user", message, sessionId);
+    try {
+      await database.saveChatMessage(sessionId, "user", message);
+      const chat = state.chatStore.get(sessionId);
+      if (chat) await database.renameChat(sessionId, chat.title);
+    } catch (error) {
+      reportBackendError("message save", error);
+      return;
+    }
+  }
   state.chatLastPrompt = message;
   state.chatLastSessionId = sessionId;
   state.chatError = "";
@@ -827,6 +949,9 @@ async function sendChatMessage(text, { appendUser = true } = {}) {
   try {
     const response = await window.StudyMateChatService.sendMessage({ message, data: state.data });
     state.chatStore.append("assistant", response.text, sessionId);
+    await database.saveChatMessage(sessionId, "assistant", response.text);
+    const chat = state.chatStore.get(sessionId);
+    if (chat) await database.renameChat(sessionId, chat.title);
   } catch (error) {
     state.chatError = "The local preview could not prepare a reply. Try sending the message again.";
     state.chatErrorId = sessionId;
@@ -867,10 +992,13 @@ function handleClick(event) {
       break;
     case "navigate-ai": navigate("ai-assistant"); break;
     case "new-chat":
-      state.chatStore.create();
-      state.chatError = "";
-      state.chatErrorId = null;
-      navigate("ai-assistant");
+      void database.createChat().then((session) => {
+        state.chatStore.sessions.unshift(session);
+        state.chatStore.select(session.id);
+        state.chatError = "";
+        state.chatErrorId = null;
+        navigate("ai-assistant");
+      }).catch((error) => reportBackendError("conversation creation", error));
       break;
     case "select-chat":
       state.chatStore.select(id);
@@ -880,17 +1008,22 @@ function handleClick(event) {
       break;
     case "delete-chat":
       if (window.confirm("Delete this conversation?")) {
-        state.chatStore.remove(id);
-        if (state.chatErrorId === id) state.chatError = "";
-        render();
+        void database.deleteChat(id).then(() => {
+          state.chatStore.remove(id);
+          if (state.chatErrorId === id) state.chatError = "";
+          render();
+        }).catch((error) => reportBackendError("conversation deletion", error));
       }
       break;
     case "clear-chat-history":
-      if (window.confirm("Clear all local chat history?")) {
-        state.chatStore.clear();
-        state.chatError = "";
-        state.chatErrorId = null;
-        render();
+      if (window.confirm("Delete all of your saved conversation history?")) {
+        const ids = state.chatStore.sessions.map((session) => session.id);
+        void Promise.all(ids.map((chatId) => database.deleteChat(chatId))).then(() => {
+          state.chatStore.clear();
+          state.chatError = "";
+          state.chatErrorId = null;
+          render();
+        }).catch((error) => reportBackendError("conversation history deletion", error));
       }
       break;
     case "send-chat-prompt": sendChatMessage(actionTarget.dataset.prompt); break;
@@ -928,10 +1061,11 @@ function handleClick(event) {
       const session = state.data.sessions.find((item) => item.id === id);
       if (session) {
         const completing = session.status !== "Completed";
-        session.status = completing ? "Completed" : "Upcoming";
-        updateStudyHoursForDate(session.date, (completing ? 1 : -1) * Number(session.duration) / 60);
-        render();
-        showToast(completing ? "Study session marked complete." : "Study session reopened.");
+        void database.setSessionStatus(session, completing ? "completed" : "scheduled").then((saved) => {
+          Object.assign(session, saved);
+          render();
+          showToast(completing ? "Study session marked complete." : "Study session reopened.");
+        }).catch((error) => reportBackendError("study session update", error));
       }
       break;
     }
@@ -942,23 +1076,29 @@ function handleClick(event) {
     }
     case "delete-goal":
       if (window.confirm("Delete this study goal?")) {
-        state.data.goals = state.data.goals.filter((goal) => goal.id !== id);
-        render();
-        showToast("Study goal deleted.");
+        void database.deleteGoal(id).then(() => {
+          state.data.goals = state.data.goals.filter((goal) => goal.id !== id);
+          render();
+          showToast("Study goal deleted.");
+        }).catch((error) => reportBackendError("goal deletion", error));
       }
       break;
     case "delete-task":
       if (window.confirm("Delete this task?")) {
-        state.data.tasks = state.data.tasks.filter((task) => task.id !== id);
-        render();
-        showToast("Task deleted.");
+        void database.deleteTask(id).then(() => {
+          state.data.tasks = state.data.tasks.filter((task) => task.id !== id);
+          render();
+          showToast("Task deleted.");
+        }).catch((error) => reportBackendError("task deletion", error));
       }
       break;
     case "delete-note":
       if (window.confirm("Delete this note?")) {
-        state.data.notes = state.data.notes.filter((note) => note.id !== id);
-        render();
-        showToast("Note deleted.");
+        void database.deleteNote(id).then(() => {
+          state.data.notes = state.data.notes.filter((note) => note.id !== id);
+          render();
+          showToast("Note deleted.");
+        }).catch((error) => reportBackendError("note deletion", error));
       }
       break;
     case "edit-note": {
@@ -969,27 +1109,45 @@ function handleClick(event) {
     case "toggle-pin-note": {
       const note = state.data.notes.find((item) => item.id === id);
       if (note) {
-        note.pinned = !note.pinned;
-        render();
-        showToast(note.pinned ? "Note pinned." : "Note unpinned.");
+        const updated = { ...note, pinned: !note.pinned };
+        void database.saveNote(updated, true).then((saved) => {
+          Object.assign(note, saved);
+          render();
+          showToast(note.pinned ? "Note pinned." : "Note unpinned.");
+        }).catch((error) => reportBackendError("note update", error));
       }
       break;
     }
     case "delete-session":
       if (window.confirm("Cancel this study session?")) {
-        const session = state.data.sessions.find((item) => item.id === id);
-        if (session?.status === "Completed") updateStudyHoursForDate(session.date, -Number(session.duration) / 60);
-        state.data.sessions = state.data.sessions.filter((session) => session.id !== id);
-        render();
-        showToast("Study session canceled.");
+        void database.deleteSession(id).then(() => {
+          state.data.sessions = state.data.sessions.filter((session) => session.id !== id);
+          render();
+          showToast("Study session canceled.");
+        }).catch((error) => reportBackendError("study session deletion", error));
+      }
+      break;
+    case "delete-subject":
+      if (window.confirm(`Delete “${id || actionTarget.dataset.subject}”? Existing records will keep their titles but be unassigned from the subject.`)) {
+        const subjectName = actionTarget.dataset.subject;
+        void database.deleteSubject(subjectName).then(() => {
+          state.data.subjects = state.data.subjects.filter((subject) => subject !== subjectName);
+          state.data.tasks.forEach((task) => { if (task.subject === subjectName) task.subject = ""; });
+          state.data.sessions.forEach((session) => { if (session.subject === subjectName) session.subject = ""; });
+          state.data.notes.forEach((note) => { if (note.subject === subjectName) note.subject = ""; });
+          render();
+          showToast("Subject deleted.");
+        }).catch((error) => reportBackendError("subject deletion", error));
       }
       break;
     case "toggle-notifications": state.notificationsOpen = !state.notificationsOpen; render(); break;
     case "close-notifications": state.notificationsOpen = false; render(); break;
     case "mark-all-read":
-      state.data.notifications.forEach((item) => { item.read = true; });
-      render();
-      showToast("Notifications marked as read.");
+      void database.markNotificationsRead().then(() => {
+        state.data.notifications.forEach((item) => { item.read = true; });
+        render();
+        showToast("Notifications marked as read.");
+      }).catch((error) => reportBackendError("notification update", error));
       break;
     case "open-mobile-nav": state.mobileNavOpen = true; render(); break;
     case "close-mobile-nav": state.mobileNavOpen = false; render(); break;
@@ -1005,19 +1163,38 @@ function handleClick(event) {
       state.timer.remaining = state.timer.duration;
       state.timer.endsAt = null;
       state.timer.paused = false;
+      state.timer.startedAt = null;
       render();
       break;
     case "toggle-setting": {
       const key = actionTarget.dataset.key;
       state.data.preferences[key] = !state.data.preferences[key];
-      render();
+      void database.savePreferences(state.data.preferences).then(render).catch((error) => reportBackendError("settings update", error));
       break;
     }
-    case "sign-out": showToast("Sign out is unavailable in this local preview."); break;
+    case "auth-switch":
+      state.authMode = state.authMode === "signin" ? "signup" : "signin";
+      state.authError = "";
+      state.authMessage = "";
+      render();
+      break;
+    case "reset-password": {
+      const email = document.querySelector('.auth-form [name="email"]')?.value.trim();
+      if (!email) { state.authError = "Enter your email first, then choose Forgot password."; render(); break; }
+      state.authBusy = true; state.authError = ""; state.authMessage = ""; render();
+      void auth.resetPasswordForEmail(email, { redirectTo: window.location.origin }).then(({ error }) => {
+        if (error) throw error;
+        state.authMessage = "If that email is registered, a password reset link is on its way.";
+      }).catch((error) => { console.error("StudyMate password reset failed", error); state.authError = "We couldn’t send a reset link. Please try again."; }).finally(() => { state.authBusy = false; render(); });
+      break;
+    }
+    case "reload-account": void loadAccount(state.authUser); break;
+    case "sign-out": void auth.signOut().then(({ error }) => { if (error) throw error; }).catch((error) => reportBackendError("sign out", error)); break;
   }
 }
 
 function startTimer() {
+  if (!state.timer.startedAt) state.timer.startedAt = new Date().toISOString();
   state.timer.paused = false;
   state.timer.endsAt = Date.now() + state.timer.remaining * 1000;
   render();
@@ -1036,6 +1213,9 @@ function startTimerTicker() {
     state.timer.remaining = remaining;
     document.querySelectorAll("[data-timer-value]").forEach((node) => { node.textContent = timerText(); });
     if (remaining === 0) {
+      const completedMode = state.timer.mode === "Focus" ? "focus" : state.timer.mode === "Long break" ? "long_break" : "short_break";
+      void database.savePomodoro({ mode: completedMode, plannedMinutes: Math.ceil(state.timer.duration / 60), actualMinutes: Math.ceil(state.timer.duration / 60), startedAt: state.timer.startedAt || new Date(Date.now() - state.timer.duration * 1000).toISOString(), completed: true }).catch((error) => reportBackendError("Pomodoro session save", error));
+      state.timer.startedAt = null;
       state.timer.endsAt = null;
       state.timer.paused = false;
       if (state.timer.mode === "Focus") {
@@ -1055,12 +1235,46 @@ function startTimerTicker() {
   }, 500);
 }
 
-function handleSubmit(event) {
+async function handleSubmit(event) {
   const form = event.target.closest("form[data-form]");
   if (!form) return;
   event.preventDefault();
   const values = Object.fromEntries(new FormData(form).entries());
   switch (form.dataset.form) {
+    case "auth": {
+      state.authBusy = true;
+      state.authError = "";
+      state.authMessage = "";
+      render();
+      try {
+        if (values.mode === "signup") {
+          const { data, error } = await auth.signUp({ email: values.email.trim(), password: values.password, options: { data: { full_name: values.fullName.trim() } } });
+          if (error) throw error;
+          if (!data.session) state.authMessage = "Check your email for the confirmation link, then sign in.";
+        } else {
+          const { error } = await auth.signInWithPassword({ email: values.email.trim(), password: values.password });
+          if (error) throw error;
+        }
+      } catch (error) {
+        console.error("StudyMate authentication failed", error);
+        state.authError = values.mode === "signup" ? "We couldn’t create the account. Check your details or try signing in." : "We couldn’t sign you in. Check your email and password.";
+      } finally {
+        state.authBusy = false;
+        render();
+      }
+      break;
+    }
+    case "subject": {
+      const name = String(values.name || "").trim();
+      if (!name) return;
+      try {
+        const created = await database.saveSubject(name);
+        state.data.subjects = [...state.data.subjects, created].sort((left, right) => left.localeCompare(right));
+        render();
+        showToast("Subject added.");
+      } catch (error) { reportBackendError("subject save", error); }
+      break;
+    }
     case "task": {
       values.title = values.title.trim();
       if (!values.title) {
@@ -1068,11 +1282,11 @@ function handleSubmit(event) {
         return;
       }
       const editing = Boolean(state.modal?.task);
-      if (state.modal?.task) {
-        Object.assign(state.modal.task, values);
-      } else {
-        state.data.tasks.unshift({ ...values, id: newId("task"), status: "pending" });
-      }
+      try {
+        const saved = await database.saveTask({ ...(state.modal?.task || {}), ...values }, editing);
+        if (editing) Object.assign(state.modal.task, saved);
+        else state.data.tasks.unshift(saved);
+      } catch (error) { reportBackendError("task save", error); return; }
       state.modal = null;
       render();
       showToast(editing ? "Task saved." : "Task added.");
@@ -1087,8 +1301,11 @@ function handleSubmit(event) {
       }
       const editingNote = state.modal?.note;
       const note = { ...values, updatedAt: new Date().toISOString(), pinned: Boolean(editingNote?.pinned) };
-      if (editingNote) Object.assign(editingNote, note);
-      else state.data.notes.unshift({ ...note, id: newId("note") });
+      try {
+        const saved = await database.saveNote({ ...(editingNote || {}), ...note }, Boolean(editingNote));
+        if (editingNote) Object.assign(editingNote, saved);
+        else state.data.notes.unshift(saved);
+      } catch (error) { reportBackendError("note save", error); return; }
       state.modal = null;
       render();
       showToast(editingNote ? "Note updated." : "Note saved.");
@@ -1105,6 +1322,8 @@ function handleSubmit(event) {
         state.timer.duration = timerDurationForMode();
         state.timer.remaining = state.timer.duration;
       }
+      try { await database.saveTimerPreferences(valuesByName); }
+      catch (error) { reportBackendError("timer preference save", error); return; }
       render();
       showToast("Timer durations saved.");
       break;
@@ -1134,11 +1353,11 @@ function handleSubmit(event) {
         duration: end - start,
         status: editingSession?.status || "Upcoming",
       };
-      if (editingSession) {
-        if (editingSession.status === "Completed") updateStudyHoursForDate(editingSession.date, -Number(editingSession.duration) / 60);
-        Object.assign(editingSession, session);
-        if (editingSession.status === "Completed") updateStudyHoursForDate(editingSession.date, Number(editingSession.duration) / 60);
-      } else state.data.sessions.push({ ...session, id: newId("session") });
+      try {
+        const saved = await database.saveSession(session, Boolean(editingSession));
+        if (editingSession) Object.assign(editingSession, saved);
+        else state.data.sessions.push(saved);
+      } catch (error) { reportBackendError("study session save", error); return; }
       state.data.sessions.sort((left, right) => (left.date || "").localeCompare(right.date || "") || sessionStart(left).localeCompare(sessionStart(right)));
       state.modal = null;
       render();
@@ -1163,8 +1382,11 @@ function handleSubmit(event) {
         color: editingGoal?.color || (values.period === "monthly" ? "violet" : "purple"),
       };
       updateGoalProgress(goal);
-      if (editingGoal) Object.assign(editingGoal, goal);
-      else state.data.goals.push({ ...goal, id: newId("goal") });
+      try {
+        const saved = await database.saveGoal(goal, Boolean(editingGoal));
+        if (editingGoal) Object.assign(editingGoal, saved);
+        else state.data.goals.push(saved);
+      } catch (error) { reportBackendError("goal save", error); return; }
       state.modal = null;
       state.goalFilter = "all";
       render();

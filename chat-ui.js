@@ -28,13 +28,13 @@
     return `<main class="content page-stack assistant-page">
       ${`<div class="page-heading"><div><h1>AI Study Assistant</h1><p>Get help with your tasks, study schedule, goals, notes, and progress.</p></div>${button("New chat", { action: "new-chat", variant: "primary", iconName: "plus" })}</div>`}
       <section class="assistant-workspace">
-        <aside class="panel conversation-sidebar" aria-label="Chat history"><div class="conversation-heading"><div><h2 class="panel-title">Conversations</h2><p class="panel-subtitle">${sessions.length} saved locally</p></div><button class="text-link" data-action="clear-chat-history" ${sessions.length ? "" : "disabled"}>Clear history</button></div><div class="conversation-list">${history}</div></aside>
+        <aside class="panel conversation-sidebar" aria-label="Chat history"><div class="conversation-heading"><div><h2 class="panel-title">Conversations</h2><p class="panel-subtitle">${sessions.length} saved to your account</p></div><button class="text-link" data-action="clear-chat-history" ${sessions.length ? "" : "disabled"}>Clear history</button></div><div class="conversation-list">${history}</div></aside>
         <section class="panel assistant-thread" aria-label="Study assistant conversation">
-          <header class="thread-header"><div><h2 class="panel-title">${escapeHTML(active?.title || "New conversation")}</h2><p class="panel-subtitle">Local preview · uses current workspace mock data</p></div><span class="preview-pill">Preview</span></header>
+          <header class="thread-header"><div><h2 class="panel-title">${escapeHTML(active?.title || "New conversation")}</h2><p class="panel-subtitle">Local guidance · uses your account workspace data</p></div><span class="preview-pill">Preview</span></header>
           <div class="chat-messages" data-chat-scroll aria-live="polite" aria-busy="${loading}">${renderMessages(active?.messages || [], loading, error)}</div>
           <div class="prompt-section"><div class="suggestion-label">Try asking</div><div class="prompt-list">${suggestions.map((prompt) => `<button class="suggestion-prompt" data-action="send-chat-prompt" data-prompt="${escapeHTML(prompt)}" ${loading ? "disabled" : ""}>${escapeHTML(prompt)}${icon("chevron", 12)}</button>`).join("")}</div></div>
           <form class="chat-composer" data-form="chat"><textarea class="field-control chat-input" name="message" data-chat-input rows="1" maxlength="1000" placeholder="Ask about your coursework, schedule, or progress..." aria-label="Message the study assistant" ${loading ? "disabled" : ""} required></textarea><button class="button button-primary" type="submit" aria-label="Send message" ${loading ? "disabled" : ""}>${icon("send", 15)}<span>Send</span></button></form>
-          <p class="chat-disclaimer">Replies are local examples based on mock workspace data. No AI service or account data is connected.</p>
+          <p class="chat-disclaimer">Replies use local guidance and your account data. AI service integration is not part of Phase 2.</p>
         </section>
       </section>
     </main>`;

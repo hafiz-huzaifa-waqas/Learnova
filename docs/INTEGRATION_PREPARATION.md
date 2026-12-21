@@ -1,4 +1,6 @@
-# Frontend integration preparation
+# Frontend integration preparation (historical pre-Phase 2 review)
+
+> This document records the initial frontend inspection and recommendations. The current Phase 2 implementation and verification status are documented in [PHASE2_BACKEND.md](./PHASE2_BACKEND.md).
 
 This app is a static HTML, CSS, and vanilla JavaScript frontend. It currently loads local mock data and keeps edits in memory. There is no package manifest, build tool, authentication provider, Supabase client, or server API configured.
 
