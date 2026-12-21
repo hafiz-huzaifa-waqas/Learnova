@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f8fc" />
+    <meta name="description" content="StudyMate AI academic workspace dashboard" />
+    <title>StudyMate AI | Academic Workspace</title>
+    <script>
+      try {
+        const savedTheme = localStorage.getItem("studymate-theme");
+        document.documentElement.dataset.theme = savedTheme === "dark" || savedTheme === "light"
+          ? savedTheme
+          : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      } catch (error) {
+        document.documentElement.dataset.theme = "light";
+      }
+    </script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app"></div>
+    <script defer src="./mock-data.js"></script>
+    <script defer src="./components.js"></script>
+    <script defer src="./chat-state.js"></script>
+    <script defer src="./chat-service.js"></script>
+    <script defer src="./chat-ui.js"></script>
+    <script defer src="./app.js"></script>
+  </body>
+</html>
