@@ -24,5 +24,5 @@ function listFiles(directory) {
 const bundle = listFiles(distDir).filter((file) => /\.(?:js|html|css)$/.test(file)).map((file) => fs.readFileSync(file, "utf8")).join("\n");
 const secretNames = Object.keys(env).filter((name) => /(?:SERVICE_ROLE|SECRET|DATABASE_PASSWORD|SESSION_POOLER|NEW_PASSWORD|OPENROUTER_API_KEY)/i.test(name));
 const leaked = secretNames.filter((name) => env[name] && bundle.includes(env[name]));
-console.log(JSON.stringify({ scannedFiles: listFiles(distDir).length, serverSecretsInBundle: leaked.length === 0, leakedVariableNames: leaked }, null, 2));
+console.log(JSON.stringify({ scannedFiles: listFiles(distDir).length, serverSecretsExcluded: leaked.length === 0, leakedVariableNames: leaked }, null, 2));
 if (leaked.length) process.exit(1);

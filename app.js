@@ -28,6 +28,7 @@ const state = {
   authBusy: false,
   authUser: null,
   dataLoading: false,
+  passwordRecovery: new URLSearchParams(window.location.hash.replace(/^#/, "")).get("type") === "recovery",
   dataError: "",
   theme: initialTheme(),
   data: structuredClone(initialData),
@@ -787,18 +788,23 @@ function render() {
     app.innerHTML = `<main class="auth-screen"><section class="auth-card"><div class="brand-mark auth-mark">${icon("spark", 17)}</div><h1>StudyMate AI</h1><p>Loading your secure study workspace…</p></section></main>`;
     return;
   }
+  if (state.passwordRecovery) {
+    app.innerHTML = `<main class="auth-screen"><section class="auth-card" aria-labelledby="auth-title"><div class="brand-mark auth-mark">${icon("spark", 17)}</div><p class="auth-eyebrow">STUDYMATE AI</p><h1 id="auth-title">Choose a new password</h1><p class="auth-copy">Enter a new password for your account.</p>${state.authError ? `<div class="auth-message auth-error" role="alert">${html(state.authError)}</div>` : ""}<form class="auth-form" data-form="auth"><input type="hidden" name="mode" value="update-password" /><label class="form-field"><span>New password</span><input class="field-control" type="password" name="password" autocomplete="new-password" minlength="8" required /></label><button class="button button-primary auth-submit" type="submit" ${state.authBusy ? "disabled" : ""}>${state.authBusy ? "Please wait…" : "Update password"}</button></form></section></main>`;
+    return;
+  }
   if (!state.authUser) {
     const creating = state.authMode === "signup";
+    const updatingPassword = state.authMode === "update-password";
     app.innerHTML = `<main class="auth-screen"><section class="auth-card" aria-labelledby="auth-title"><div class="brand-mark auth-mark">${icon("spark", 17)}</div><p class="auth-eyebrow">STUDYMATE AI</p><h1 id="auth-title">${creating ? "Create your account" : "Welcome back"}</h1><p class="auth-copy">${creating ? "Set up your private study workspace." : "Sign in to continue to your study workspace."}</p>
       ${state.authError ? `<div class="auth-message auth-error" role="alert">${html(state.authError)}</div>` : ""}${state.authMessage ? `<div class="auth-message" role="status">${html(state.authMessage)}</div>` : ""}
       <form class="auth-form" data-form="auth"><input type="hidden" name="mode" value="${creating ? "signup" : "signin"}" />
         ${creating ? `<label class="form-field"><span>Full name</span><input class="field-control" name="fullName" autocomplete="name" maxlength="100" required /></label>` : ""}
-        <label class="form-field"><span>Email</span><input class="field-control" type="email" name="email" autocomplete="email" required /></label>
-        <label class="form-field"><span>Password</span><input class="field-control" type="password" name="password" autocomplete="${creating ? "new-password" : "current-password"}" minlength="8" required /></label>
-        <button class="button button-primary auth-submit" type="submit" ${state.authBusy ? "disabled" : ""}>${state.authBusy ? "Please wait…" : creating ? "Create account" : "Sign in"}</button>
+        ${updatingPassword ? "" : `<label class="form-field"><span>Email</span><input class="field-control" type="email" name="email" autocomplete="email" required /></label>`}
+        <label class="form-field"><span>${updatingPassword ? "New password" : "Password"}</span><input class="field-control" type="password" name="password" autocomplete="${creating || updatingPassword ? "new-password" : "current-password"}" minlength="8" required /></label>
+        <button class="button button-primary auth-submit" type="submit" ${state.authBusy ? "disabled" : ""}>${state.authBusy ? "Please wait…" : creating ? "Create account" : updatingPassword ? "Update password" : "Sign in"}</button>
       </form>
-      ${!creating ? `<button class="text-link auth-reset" data-action="reset-password" ${state.authBusy ? "disabled" : ""}>Forgot password?</button>` : ""}
-      <p class="auth-switch">${creating ? "Already have an account?" : "New to StudyMate?"} <button class="text-link" data-action="auth-switch">${creating ? "Sign in" : "Create account"}</button></p>
+      ${!creating && !updatingPassword ? `<button class="text-link auth-reset" data-action="reset-password" ${state.authBusy ? "disabled" : ""}>Forgot password?</button>` : ""}
+      ${updatingPassword ? "" : `<p class="auth-switch">${creating ? "Already have an account?" : "New to StudyMate?"} <button class="text-link" data-action="auth-switch">${creating ? "Sign in" : "Create account"}</button></p>`}
     </section></main>`;
     return;
   }
@@ -826,6 +832,11 @@ async function loadAccount(user) {
   if (!user) {
     state.dataLoading = false;
     state.chatStore = window.StudyMateChatState.create([]);
+    render();
+    return;
+  }
+  if (state.passwordRecovery) {
+    state.dataLoading = false;
     render();
     return;
   }
@@ -862,6 +873,15 @@ auth.getSession().then(({ data, error }) => {
 });
 auth.onAuthStateChange((event, session) => {
   if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") return;
+  if (event === "PASSWORD_RECOVERY") {
+    state.authReady = true;
+    state.authUser = session?.user || null;
+    state.passwordRecovery = true;
+    state.authError = "";
+    state.authBusy = false;
+    render();
+    return;
+  }
   if (event === "SIGNED_OUT") { void loadAccount(null); return; }
   if ((event === "SIGNED_IN" || event === "USER_UPDATED") && session?.user?.id !== state.authUser?.id) void loadAccount(session?.user || null);
 });
@@ -1248,9 +1268,15 @@ async function handleSubmit(event) {
       render();
       try {
         if (values.mode === "signup") {
-          const { data, error } = await auth.signUp({ email: values.email.trim(), password: values.password, options: { data: { full_name: values.fullName.trim() } } });
+          const { data, error } = await auth.signUp({ email: values.email.trim(), password: values.password, options: { data: { full_name: values.fullName.trim() }, emailRedirectTo: window.location.origin } });
           if (error) throw error;
           if (!data.session) state.authMessage = "Check your email for the confirmation link, then sign in.";
+        } else if (values.mode === "update-password") {
+          const { error } = await auth.updateUser({ password: values.password });
+          if (error) throw error;
+          state.passwordRecovery = false;
+          await loadAccount(state.authUser);
+          showToast("Your password has been updated.");
         } else {
           const { error } = await auth.signInWithPassword({ email: values.email.trim(), password: values.password });
           if (error) throw error;
