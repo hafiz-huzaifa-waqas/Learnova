@@ -1,7 +1,9 @@
-import "../supabase-client.js";
-import "../supabase-data.js";
-import "../components.js";
-import "../chat-state.js";
-import "../chat-service.js";
-import "../chat-ui.js";
-import "../app.js";
+import "./styles.css";
+import "./services/supabase-client.js";
+import "./services/supabase-data.js";
+import "./components/components.js";
+import "./state/chat-state.js";
+import "./services/chat-service.js";
+import "./ui/chat-markdown.js";
+import "./ui/chat-ui.js";
+import "./app.js";

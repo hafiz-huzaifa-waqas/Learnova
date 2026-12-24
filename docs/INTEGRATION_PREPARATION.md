@@ -54,11 +54,11 @@ notificationService: list, markRead, markAllRead
 chatService: listSessions, getMessages, createSession, renameSession, deleteSession, sendMessage
 ```
 
-The current `StudyMateChatService.sendMessage({ message, data })` is deliberately a local preview adapter. Replace it with a same-purpose browser service that sends only a session id and new message to a same-origin server endpoint; the server must load authenticated user data itself and return a validated assistant message. Do not send a service-role key or OpenRouter key to the browser.
+During the initial review, `StudyMateChatService.sendMessage({ message, data })` was a local preview adapter. It has since been replaced with a browser service that sends only the conversation ID and new message to the authenticated `study-assistant` Edge Function. See [PHASE3_AI_ASSISTANT.md](./PHASE3_AI_ASSISTANT.md) for the current integration and deployment instructions.
 
-## Recommended OpenRouter backend
+## OpenRouter backend (current Phase 3 design)
 
-Use a server route or Supabase Edge Function such as `POST /assistant/chat`. Authenticate the Supabase access token, load only the signed-in user's relevant records, and call OpenRouter server-side. Keep model configuration and the API key in server secrets. Validate tool arguments, expose a fixed application tool allowlist, and require confirmation before destructive actions or bulk schedule creation. Return structured errors for missing configuration, rate limits, timeouts, and model failures. Store messages only after verifying the chat session owner.
+The Supabase Edge Function authenticates the user's Supabase access token, verifies ownership of the requested chat session, reads only relevant account data through the user's RLS-scoped client, and calls OpenRouter server-side. It is an educational assistant and website guide; it has no AI database-write tools and cannot modify student records. The API key and optional model are Edge Function secrets. The function validates request size and fields, applies a per-user rate limit, and returns safe errors for missing configuration, provider failures, and timeouts.
 
 Suggested server-only variables:
 

@@ -239,8 +239,8 @@ function renderSidebar() {
     <button class="sidebar-backdrop ${state.mobileNavOpen ? "visible" : ""}" data-action="close-mobile-nav" aria-label="Close navigation"></button>
     <aside class="sidebar ${state.mobileNavOpen ? "open" : ""}" aria-label="Main navigation">
       <div class="brand">
-        <span class="brand-mark">${icon("spark", 17)}</span>
-        <div><div class="brand-name">StudyMate AI</div><div class="brand-caption">Academic Workspace</div></div>
+        <span class="brand-mark">${icon("brand", 21)}</span>
+        <div><div class="brand-name">Learnova</div><div class="brand-caption">Academic Workspace</div></div>
         <button class="sidebar-close" data-action="close-mobile-nav" aria-label="Close menu">${icon("close", 15)}</button>
       </div>
       <div class="sidebar-label">Workspace</div>
@@ -278,7 +278,7 @@ function renderHeader() {
           <input class="search-input" type="search" placeholder="Search tasks, notes, or sessions..." value="${html(state.search)}" data-search />
         </label>
         ${button("Ask AI", { action: "navigate-ai", variant: "quiet", iconName: "spark" })}
-        ${button(state.theme === "dark" ? "Day mode" : "Night mode", { action: "toggle-theme", variant: "secondary", iconName: state.theme === "dark" ? "sun" : "moon", className: "theme-toggle", attributes: `aria-label="Switch to ${state.theme === "dark" ? "day" : "night"} mode" aria-pressed="${state.theme === "dark"}" title="Switch to ${state.theme === "dark" ? "day" : "night"} mode"` })}
+        ${button(state.theme === "dark" ? "Day mode" : "Night mode", { action: "toggle-theme", variant: "secondary", iconName: state.theme === "dark" ? "sun" : "moon", className: "theme-toggle", attributes: { "aria-label": `Switch to ${state.theme === "dark" ? "day" : "night"} mode`, "aria-pressed": state.theme === "dark", title: `Switch to ${state.theme === "dark" ? "day" : "night"} mode` } })}
         <button class="icon-button" data-action="toggle-notifications" aria-label="Notifications" aria-expanded="${state.notificationsOpen}">
           ${icon("bell", 16)}${state.data.notifications.some((item) => !item.read) ? '<span class="notification-dot"></span>' : ""}
         </button>
@@ -353,13 +353,12 @@ function renderChart(large = false) {
 function renderAssistant() {
   return `<section class="panel assistant-panel">
     <div class="panel-header">
-      <div class="assistant-heading"><span class="assistant-symbol">${icon("spark", 15)}</span><div><h2 class="panel-title">AI Study Assistant</h2><p class="panel-subtitle">Ready to help you plan</p></div></div>
-      <span class="preview-pill">Preview</span>
+      <div class="assistant-heading"><span class="assistant-symbol">${icon("spark", 15)}</span><div><h2 class="panel-title">AI Study Assistant</h2><p class="panel-subtitle">Academic learning and website guidance</p></div></div>
     </div>
-    <p class="assistant-greeting">Hi Alex! You have two upcoming deadlines this week. Would you like me to create a study plan?</p>
+    <p class="assistant-greeting">Ask about a study topic, programming problem, or how to use your Learnova workspace.</p>
     <div class="suggestion-label">Suggested prompts</div>
     <div class="suggestion-list">
-      ${["Plan my study day", "Summarize pending tasks", "Prepare for DBMS deadline"].map((text) => `<button class="suggestion" data-prompt="${html(text)}">${html(text)}${icon("chevron", 12)}</button>`).join("")}
+      ${["Explain Python functions", "How does the Pomodoro timer work?", "Help me understand database normalization"].map((text) => `<button class="suggestion" data-prompt="${html(text)}">${html(text)}${icon("chevron", 12)}</button>`).join("")}
     </div>
     ${button("Ask AI", { action: "navigate-ai", variant: "primary", iconName: "spark", className: "assistant-ask" })}
   </section>`;
@@ -701,7 +700,7 @@ function renderHelp() {
       <div class="setting-row"><div><div class="setting-label">Create a task</div><div class="setting-desc">Choose Add Task, set a deadline and priority, and optionally assign a subject.</div></div>${icon("chevron", 15)}</div>
       <div class="setting-row"><div><div class="setting-label">Plan study time</div><div class="setting-desc">Add a study block from the dashboard or Study Planner.</div></div>${icon("chevron", 15)}</div>
       <div class="setting-row"><div><div class="setting-label">Use the Pomodoro timer</div><div class="setting-desc">Start a focus block, pause when needed, and reset to begin again.</div></div>${icon("chevron", 15)}</div>
-      <p class="panel-subtitle">Assistant replies are local guidance based on your signed-in workspace data. AI replies and browser push notifications are not enabled in this phase.</p>
+      <p class="panel-subtitle">The AI Study Assistant supports academic learning and guidance on the features available in this workspace. Browser push notifications are not enabled.</p>
     </section>
   </main>`;
 }
@@ -785,35 +784,35 @@ function renderRoute() {
 
 function render() {
   if (!state.authReady) {
-    app.innerHTML = `<main class="auth-screen"><section class="auth-card"><div class="brand-mark auth-mark">${icon("spark", 17)}</div><h1>StudyMate AI</h1><p>Loading your secure study workspace…</p></section></main>`;
+    app.innerHTML = `<main class="auth-screen"><section class="auth-card"><div class="brand-mark auth-mark">${icon("brand", 25)}</div><h1>Learnova</h1><p>Loading your secure study workspace…</p></section></main>`;
     return;
   }
   if (state.passwordRecovery) {
-    app.innerHTML = `<main class="auth-screen"><section class="auth-card" aria-labelledby="auth-title"><div class="brand-mark auth-mark">${icon("spark", 17)}</div><p class="auth-eyebrow">STUDYMATE AI</p><h1 id="auth-title">Choose a new password</h1><p class="auth-copy">Enter a new password for your account.</p>${state.authError ? `<div class="auth-message auth-error" role="alert">${html(state.authError)}</div>` : ""}<form class="auth-form" data-form="auth"><input type="hidden" name="mode" value="update-password" /><label class="form-field"><span>New password</span><input class="field-control" type="password" name="password" autocomplete="new-password" minlength="8" required /></label><button class="button button-primary auth-submit" type="submit" ${state.authBusy ? "disabled" : ""}>${state.authBusy ? "Please wait…" : "Update password"}</button></form></section></main>`;
+    app.innerHTML = `<main class="auth-screen"><section class="auth-card" aria-labelledby="auth-title"><div class="brand-mark auth-mark">${icon("brand", 25)}</div><p class="auth-eyebrow">LEARNOVA</p><h1 id="auth-title">Choose a new password</h1><p class="auth-copy">Enter a new password for your account.</p>${state.authError ? `<div class="auth-message auth-error" role="alert">${html(state.authError)}</div>` : ""}<form class="auth-form" data-form="auth"><input type="hidden" name="mode" value="update-password" /><label class="form-field"><span>New password</span><span class="auth-password-control"><input class="field-control" type="password" name="password" autocomplete="new-password" minlength="8" required /><button class="auth-password-toggle" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${icon("eye", 16)}</button></span></label><button class="button button-primary auth-submit" type="submit" ${state.authBusy ? "disabled" : ""}>${state.authBusy ? "Please wait…" : "Update password"}</button></form></section></main>`;
     return;
   }
   if (!state.authUser) {
     const creating = state.authMode === "signup";
     const updatingPassword = state.authMode === "update-password";
-    app.innerHTML = `<main class="auth-screen"><section class="auth-card" aria-labelledby="auth-title"><div class="brand-mark auth-mark">${icon("spark", 17)}</div><p class="auth-eyebrow">STUDYMATE AI</p><h1 id="auth-title">${creating ? "Create your account" : "Welcome back"}</h1><p class="auth-copy">${creating ? "Set up your private study workspace." : "Sign in to continue to your study workspace."}</p>
+    app.innerHTML = `<main class="auth-screen"><section class="auth-card" aria-labelledby="auth-title"><div class="brand-mark auth-mark">${icon("brand", 25)}</div><p class="auth-eyebrow">LEARNOVA</p><h1 id="auth-title">${creating ? "Create your account" : "Welcome back"}</h1><p class="auth-copy">${creating ? "Set up your private study workspace." : "Sign in to continue to your study workspace."}</p>
       ${state.authError ? `<div class="auth-message auth-error" role="alert">${html(state.authError)}</div>` : ""}${state.authMessage ? `<div class="auth-message" role="status">${html(state.authMessage)}</div>` : ""}
       <form class="auth-form" data-form="auth"><input type="hidden" name="mode" value="${creating ? "signup" : "signin"}" />
         ${creating ? `<label class="form-field"><span>Full name</span><input class="field-control" name="fullName" autocomplete="name" maxlength="100" required /></label>` : ""}
         ${updatingPassword ? "" : `<label class="form-field"><span>Email</span><input class="field-control" type="email" name="email" autocomplete="email" required /></label>`}
-        <label class="form-field"><span>${updatingPassword ? "New password" : "Password"}</span><input class="field-control" type="password" name="password" autocomplete="${creating || updatingPassword ? "new-password" : "current-password"}" minlength="8" required /></label>
+        <label class="form-field"><span>${updatingPassword ? "New password" : "Password"}</span><span class="auth-password-control"><input class="field-control" type="password" name="password" autocomplete="${creating || updatingPassword ? "new-password" : "current-password"}" minlength="8" required /><button class="auth-password-toggle" type="button" data-action="toggle-password" aria-label="Show password" aria-pressed="false">${icon("eye", 16)}</button></span></label>
         <button class="button button-primary auth-submit" type="submit" ${state.authBusy ? "disabled" : ""}>${state.authBusy ? "Please wait…" : creating ? "Create account" : updatingPassword ? "Update password" : "Sign in"}</button>
       </form>
       ${!creating && !updatingPassword ? `<button class="text-link auth-reset" data-action="reset-password" ${state.authBusy ? "disabled" : ""}>Forgot password?</button>` : ""}
-      ${updatingPassword ? "" : `<p class="auth-switch">${creating ? "Already have an account?" : "New to StudyMate?"} <button class="text-link" data-action="auth-switch">${creating ? "Sign in" : "Create account"}</button></p>`}
+      ${updatingPassword ? "" : `<p class="auth-switch">${creating ? "Already have an account?" : "New to Learnova?"} <button class="text-link" data-action="auth-switch">${creating ? "Sign in" : "Create account"}</button></p>`}
     </section></main>`;
     return;
   }
   if (state.dataLoading) {
-    app.innerHTML = `<main class="auth-screen"><section class="auth-card"><div class="brand-mark auth-mark">${icon("spark", 17)}</div><h1>Loading your workspace</h1><p>Fetching your private study data…</p></section></main>`;
+    app.innerHTML = `<main class="auth-screen"><section class="auth-card"><div class="brand-mark auth-mark">${icon("brand", 25)}</div><h1>Loading your workspace</h1><p>Fetching your private study data…</p></section></main>`;
     return;
   }
   if (state.dataError) {
-    app.innerHTML = `<main class="auth-screen"><section class="auth-card"><div class="brand-mark auth-mark">${icon("spark", 17)}</div><h1>Workspace unavailable</h1><p>${html(state.dataError)}</p><button class="button button-primary auth-submit" data-action="reload-account">Try again</button></section></main>`;
+    app.innerHTML = `<main class="auth-screen"><section class="auth-card"><div class="brand-mark auth-mark">${icon("brand", 25)}</div><h1>Workspace unavailable</h1><p>${html(state.dataError)}</p><button class="button button-primary auth-submit" data-action="reload-account">Try again</button></section></main>`;
     return;
   }
   app.innerHTML = `${renderSidebar()}<div class="main-shell">${renderHeader()}${renderRoute()}</div>${renderModal()}${renderNotifications()}${state.toast ? `<div class="toast" role="status">${icon("checkCircle", 15)}${html(state.toast)}</div>` : ""}`;
@@ -967,13 +966,13 @@ async function sendChatMessage(text, { appendUser = true } = {}) {
   state.chatLoadingId = sessionId;
   render();
   try {
-    const response = await window.StudyMateChatService.sendMessage({ message, data: state.data });
+    const response = await window.StudyMateChatService.sendMessage({ message, sessionId });
     state.chatStore.append("assistant", response.text, sessionId);
     await database.saveChatMessage(sessionId, "assistant", response.text);
     const chat = state.chatStore.get(sessionId);
     if (chat) await database.renameChat(sessionId, chat.title);
   } catch (error) {
-    state.chatError = "The local preview could not prepare a reply. Try sending the message again.";
+    state.chatError = error instanceof Error ? error.message : "The assistant is temporarily unavailable. Please try again.";
     state.chatErrorId = sessionId;
   } finally {
     if (state.chatLoadingId === sessionId) state.chatLoadingId = null;
@@ -996,6 +995,16 @@ function handleClick(event) {
   }
   const { action, id, filter } = actionTarget.dataset;
   switch (action) {
+    case "toggle-password": {
+      const password = actionTarget.closest(".auth-password-control")?.querySelector("input");
+      if (!password) break;
+      const visible = password.type === "password";
+      password.type = visible ? "text" : "password";
+      actionTarget.setAttribute("aria-label", visible ? "Hide password" : "Show password");
+      actionTarget.setAttribute("aria-pressed", String(visible));
+      actionTarget.innerHTML = icon(visible ? "eyeOff" : "eye", 16);
+      break;
+    }
     case "toggle-theme":
       state.theme = state.theme === "dark" ? "light" : "dark";
       applyTheme();

@@ -4,7 +4,7 @@
 
 The frontend uses Supabase Auth and the Supabase Data API. Authenticated records are loaded from Postgres and all supported create, update, and delete actions persist to the signed-in account. The client uses only the project URL and publishable/anon key; Row Level Security is the authorization boundary. The service-role key, database password, and OpenRouter key are not part of the browser build.
 
-The local assistant remains deterministic guidance over the signed-in user's records. OpenRouter is not configured in Phase 2.
+At the end of Phase 2, the assistant was deterministic guidance over the signed-in user's records. The Phase 3 OpenRouter integration and deployment requirements are documented in [PHASE3_AI_ASSISTANT.md](./PHASE3_AI_ASSISTANT.md).
 
 ## Database
 

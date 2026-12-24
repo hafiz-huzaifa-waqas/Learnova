@@ -54,14 +54,14 @@
 
   async function load(user) {
     const [profile, preferences, subjects, tasks, sessions, notes, goals, notifications, pomodoros, chats] = await Promise.all([
-      client.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-      client.from("user_preferences").select("*").eq("user_id", user.id).maybeSingle(),
-      client.from("subjects").select("*").order("name"),
-      client.from("tasks").select("*").order("created_at", { ascending: false }),
-      client.from("study_sessions").select("*").order("start_at"),
-      client.from("notes").select("*").order("updated_at", { ascending: false }),
-      client.from("goals").select("*").order("end_date"),
-      client.from("notifications").select("*").order("created_at", { ascending: false }).limit(30),
+      client.from("profiles").select("id,full_name,program,timezone,avatar_url").eq("id", user.id).maybeSingle(),
+      client.from("user_preferences").select("preferred_study_duration,preferred_break_duration,long_break_duration,notification_preferences").eq("user_id", user.id).maybeSingle(),
+      client.from("subjects").select("id,name,description,color").order("name"),
+      client.from("tasks").select("id,title,description,subject_id,priority,status,due_at").order("created_at", { ascending: false }),
+      client.from("study_sessions").select("id,title,description,subject_id,start_at,end_at,duration_minutes,status").order("start_at"),
+      client.from("notes").select("id,title,content,subject_id,is_pinned,updated_at").order("updated_at", { ascending: false }),
+      client.from("goals").select("id,title,description,period,unit,target_value,current_value,end_date,status").order("end_date"),
+      client.from("notifications").select("id,title,message,read_at,notification_type").order("created_at", { ascending: false }).limit(30),
       client.from("pomodoro_sessions").select("mode,actual_minutes,started_at,completed"),
       client.from("chat_sessions").select("id,title,created_at,updated_at").order("updated_at", { ascending: false }),
     ]);
@@ -77,7 +77,7 @@
     const chatRows = check(chats) || [];
     const chatIds = chatRows.map((row) => row.id);
     let messageRows = [];
-    if (chatIds.length) messageRows = check(await client.from("chat_messages").select("*").in("session_id", chatIds).order("created_at")) || [];
+    if (chatIds.length) messageRows = check(await client.from("chat_messages").select("id,session_id,role,content,created_at").in("session_id", chatIds).order("created_at")) || [];
     const messagesByChat = new Map();
     for (const row of messageRows) {
       const list = messagesByChat.get(row.session_id) || [];
